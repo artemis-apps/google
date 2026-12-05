@@ -23,7 +23,7 @@ FROM node:${NODE_VERSION}-alpine AS runtime
 # PUBLIC_URL and CORE_URL are required at runtime: the public URL of this app (an origin, maybe
 # with a base path) and the origin of its core. CORE_INTERNAL_URL is optional.
 ENV NODE_ENV=production \
-    PORT=4400 \
+    PORT=8080 \
     DATABASE_PATH=/data/google.db \
     WEB_ROOT=/app/web \
     MIGRATIONS_FOLDER=/app/drizzle
@@ -35,7 +35,7 @@ COPY --from=build /repo/web/dist ./web
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data
-EXPOSE 4400
+EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s \
   CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + new URL(process.env.PUBLIC_URL).pathname.replace(/\/$/, '') + '/.well-known/ismou/app.json').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 CMD ["node", "--enable-source-maps", "dist/server.mjs"]
