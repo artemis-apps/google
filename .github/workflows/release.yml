@@ -16,7 +16,15 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # A SHA-256 repository, which actions/checkout can't fetch: git checks it out itself.
+      - name: Check out
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet --depth 1 origin "$GITHUB_SHA"
+          git checkout --quiet FETCH_HEAD
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -35,7 +43,7 @@ jobs:
       - name: Pack the marketplace bundle
         run: pnpm --filter @ismou-workspace/google-api exec ismou-pack-app .. ../dist --bundle-base "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/"
       - name: Publish the bundle on a GitHub release
-        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --title "Google bridge ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --repo "$GITHUB_REPOSITORY" --title "Google bridge ${GITHUB_REF_NAME#v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Name the bundle in ismou-app.json on main
@@ -56,6 +64,8 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
+          # The checkout above: Docker can't fetch a SHA-256 repository either.
+          context: .
           push: true
           tags: |
             ghcr.io/${{ github.repository }}:${{ github.ref_name }}
