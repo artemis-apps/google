@@ -1,0 +1,78 @@
+import type { Translation } from '@ismou-workspace/translations';
+import type { GoogleMessages } from './en';
+
+export const fr: Translation<GoogleMessages> = {
+  layout: {
+    appName: 'Google',
+    navigation: 'Google',
+    connection: 'Compte Google',
+    settings: 'Réglages',
+    backHome: 'Retour au compte Google',
+  },
+  connection: {
+    title: 'Compte Google',
+    description:
+      'Liez votre compte Google : vos contacts et vos agendas Google apparaissent dans Contacts et Agenda, lus chez Google, jamais copiés.',
+    loadFailed: 'Impossible de lire votre lien avec Google',
+    notConfigured: {
+      title: 'Pas encore configuré',
+      description:
+        'Ce pont n’a pas encore de client Google : un administrateur lui en donne un, dans ses réglages.',
+    },
+    notLinked: {
+      title: 'Aucun compte Google lié',
+      description:
+        'Google vous demande d’autoriser Ismou à lire et modifier vos contacts et vos agendas.',
+      link: 'Lier un compte Google',
+    },
+    linked: {
+      title: 'Compte Google lié',
+      description: (email: string, since: string) => `${email}, depuis le ${since}.`,
+      where:
+        'Vos contacts Google apparaissent dans Contacts, vos agendas Google dans Agenda. Les modifications que vous y faites sont enregistrées chez Google.',
+      unlink: 'Délier',
+      unlinkFailed: 'Impossible de délier',
+    },
+  },
+  settings: {
+    title: 'Réglages',
+    description: 'Comment ce pont joint Google, pour tout le monde sur la plateforme.',
+    loadFailed: 'Impossible de lire les réglages',
+    restricted: {
+      title: 'Réservé aux administrateurs',
+      description:
+        'Seul un administrateur des applications de la plateforme peut changer ces réglages.',
+    },
+    client: {
+      title: 'Client chez Google',
+      description:
+        'Le client OAuth de ce pont, créé dans la console Google Cloud comme « Application Web ». Sans lui, personne ne peut lier de compte Google.',
+      configured: 'Défini',
+      notConfigured: 'Non défini',
+      redirectUri: 'URI de redirection',
+      redirectUriHint:
+        'Enregistrez-la parmi les URI de redirection autorisées du client chez Google.',
+      clientId: 'ID client',
+      clientIdHint:
+        'Le changer met fin à tous les liens avec Google : chacun lie de nouveau son compte.',
+      clientSecret: 'Code secret du client',
+      clientSecretHint: 'Gardé sur le serveur : il n’est plus jamais affiché.',
+      clientSecretKept:
+        'Le secret enregistré se termine comme indiqué. Laissez le champ vide pour le garder.',
+      save: 'Enregistrer',
+      saved: 'Le client chez Google est enregistré',
+      saveFailed: 'Impossible d’enregistrer le client',
+    },
+    removal: {
+      sectionTitle: 'Retirer le client',
+      sectionDescription:
+        'Tous les liens avec Google prennent fin, et personne ne peut en créer tant qu’aucun client n’est défini.',
+      open: 'Retirer le client',
+      title: 'Retirer le client chez Google ?',
+      description:
+        'Le lien de chaque compte avec Google prend fin : leurs contacts et agendas Google n’apparaissent plus.',
+      failed: 'Impossible de retirer le client',
+      confirm: 'Retirer',
+    },
+  },
+};

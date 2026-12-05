@@ -1,0 +1,7 @@
+{
+  "id": "google",
+  "name": "Google bridge",
+  "description": "Your Google contacts and calendars, in the other applications.",
+  "version": "0.1.0",
+  "icon": "icon.svg"
+}

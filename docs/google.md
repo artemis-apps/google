@@ -1,0 +1,17 @@
+# Google bridge
+
+The Google bridge is the example of an app that keeps no data of its own: it provides each account's Google contacts, calendars and events, read and changed at Google.
+
+- **Linking.** In the bridge's web client, an account links its Google account (`GOOGLE_API_PATHS.connect`): an authorization code flow with PKCE at Google (`openid-client`), for `openid email contacts calendar`, offline. The bridge keeps Google's tokens per platform account (`google_connections`), refreshes them, and forgets them (revoking them at Google) when the account unlinks or is deleted. Until an administrator sets its OAuth client at Google, nothing can be linked and it provides nothing.
+- **Its client at Google.** None at first. An account administering the platform's apps (`admin:apps:write` in the core: the ID token's `ismou_app_administrator` claim, `requireAdministrator`) sets it in the bridge's **Settings** (`GOOGLE_API_PATHS.client`): client ID and secret, kept in the bridge's database (`google_client`). The secret never comes back: administrators see the client ID, the secret's last characters and the redirect URI to register at Google. Saving without a secret keeps the saved one; another client ID, or removing the client, ends every link to Google (links belong to the client that made them). Behind a proxy, Node reaches Google with `NODE_USE_ENV_PROXY=1` and `HTTPS_PROXY`; an unreachable Google is a `502` saying so.
+- **Bridging.** Its providers translate between Google and the type packages (`*.mapper.ts`), for the owner the core names (the account whose Google is linked; everything at Google belongs to it):
+  - a Google person is a `contacts.contact` (its id the resource name without `people/`; a birthday without a year on 1904, a leap year; its photo stays at Google, the contact gets a face drawn from its resource name);
+  - a Google calendar of the calendar list is a `calendar.calendar` (its colour mapped to the nearest of the palette; created, renamed, recoloured and deleted at Google);
+  - a Google event is a `calendar.event` in its calendar, its id `<base64url(calendarId)>.<eventId>` (series come as their occurrences, each changed alone; a new series is written as an RRULE).
+- **What Google allows.** Every calendar of the account's list shows, those it may only read included; Google's access role decides the rest:
+  - an event of a calendar the account may only read can't be created, changed or deleted (`403`, naming the calendar); free/busy-only calendars show no events;
+  - only a calendar's owner renames it (`403` otherwise); its colour is the account's own (its calendar list), whoever owns it;
+  - deleting a calendar the account owns deletes it at Google; deleting one it doesn't own removes it from its list (the calendar stays with its owner); the main calendar can't be deleted (`409`);
+  - an event moves to another calendar of the account at Google (`events.move`); an occurrence of a series changes alone and can't be made to repeat (`400`).
+- **Colours.** A palette colour is written as one of Google's calendar colours; a Google colour reads as the palette colour nearest in hue (a grey as blue).
+- An account without a linked Google account has nothing: lists are empty, and reading or writing one of its entities is a `409` (never a `404`: a `read` answering `404` tells the core the entity is gone, and its shares go). Only Google answering `invalid_grant` to a refresh ends the link; any other refusal is a `502` and keeps it.
