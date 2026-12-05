@@ -1,6 +1,6 @@
 # Google bridge
 
-An app of Ismou. Each account's Google contacts, calendars and events, provided to the other apps, read and changed at Google: it keeps none of them.
+An app of Ismou. Each account's Google contacts, calendars, events and Drive files, provided to the other apps, read and changed at Google: it keeps none of them.
 
 - `api/`: its server (Hono, `@ismou-workspace/app-server`), which serves the built web client
 - `web/`: its web client (Vite, React, `@ismou-workspace/app-react`, `@ismou-workspace/ui`)

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { IN_MEMORY_DATABASE } from '@ismou-workspace/server-kit';
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { openGoogleDatabase } from '../../../src/database/google-database';
 import { createGoogleConnectionRepository } from '../../../src/modules/connections/google-connection.repository';
@@ -8,6 +9,11 @@ import type {
   GoogleOAuthClient,
   GoogleTokens,
 } from '../../../src/modules/connections/google-oauth.client';
+import {
+  GOOGLE_SCOPE,
+  missingServices,
+  SCOPE_BEFORE_DRIVE,
+} from '../../../src/modules/connections/google-scopes';
 
 const ADA = '0a7d3c52-6f1e-4b8a-9c2d-1e4f5a6b7c8d';
 
@@ -26,11 +32,12 @@ function setup(refreshAnswer: () => Promise<GoogleTokens | undefined>) {
       accessToken: `access-of-${refreshToken}`,
       accessTokenExpiresAt: new Date(0),
       connectedAt: new Date(),
+      scope: SCOPE_BEFORE_DRIVE,
     });
   link('first-link');
   const oauth = { refresh: refreshAnswer } as unknown as GoogleOAuthClient;
   const service = createGoogleConnectionService({ connections, oauth: () => oauth });
-  return { connections, link, service };
+  return { database, connections, link, service };
 }
 
 describe('Google links', () => {
@@ -67,5 +74,39 @@ describe('Google links', () => {
     await renewal;
 
     expect(connections.find(ADA)?.accessToken).toBe('access-of-second-link');
+  });
+
+  it('keeps what Google says it granted when it renews access, and what the link had otherwise', async () => {
+    const renewed = { accessTokenExpiresAt: new Date(0), refreshToken: 'first-link' };
+    let answer: GoogleTokens = { ...renewed, accessToken: 'quiet' };
+    const { connections, service } = setup(async () => answer);
+
+    await service.accessToken(ADA);
+    expect(connections.find(ADA)?.scope).toBe(SCOPE_BEFORE_DRIVE);
+
+    answer = { ...renewed, accessToken: 'telling', scope: GOOGLE_SCOPE };
+    await service.accessToken(ADA);
+    expect(connections.find(ADA)?.scope).toBe(GOOGLE_SCOPE);
+  });
+});
+
+describe('Google scopes', () => {
+  it('tells the services a granted scope leaves out', () => {
+    expect(missingServices(GOOGLE_SCOPE)).toEqual([]);
+    expect(missingServices(SCOPE_BEFORE_DRIVE)).toEqual(['drive']);
+    expect(missingServices('openid email')).toEqual(['contacts', 'calendar', 'drive']);
+  });
+
+  it('gives the links made before scopes were kept what the bridge asked for then', () => {
+    const { database } = setup(async () => undefined);
+    // As the previous version wrote it: no scope.
+    database.run(
+      sql`INSERT INTO google_connections (account_id, google_email, refresh_token, access_token, access_token_expires_at, connected_at)
+          VALUES ('older', 'grace@gmail.com', 'r', 'a', 0, 0)`,
+    );
+
+    expect(createGoogleConnectionRepository(database).find('older')?.scope).toBe(
+      SCOPE_BEFORE_DRIVE,
+    );
   });
 });

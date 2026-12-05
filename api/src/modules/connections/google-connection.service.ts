@@ -2,6 +2,7 @@ import type { GoogleConnection } from '@ismou-workspace/google-contracts';
 import { HTTPException } from 'hono/http-exception';
 import type { GoogleConnectionRepository } from './google-connection.repository';
 import type { GoogleOAuthClient } from './google-oauth.client';
+import { missingServices } from './google-scopes';
 
 /** A link to Google is completed within this delay, or started again. */
 export const GOOGLE_LINK_TTL_MS = 10 * 60 * 1000;
@@ -43,6 +44,7 @@ export function createGoogleConnectionService({
         configured: currentOAuth() !== undefined,
         googleEmail: connection?.googleEmail ?? null,
         connectedAt: connection?.connectedAt.toISOString() ?? null,
+        missingServices: connection ? missingServices(connection.scope) : [],
       };
     },
 
@@ -73,7 +75,12 @@ export function createGoogleConnectionService({
         throw new HTTPException(400, { message: 'Unknown or expired link to Google.' });
       }
       const { googleEmail, ...tokens } = await oauth.completeAuthorization(callbackUrl, attempt);
+      const previous = connections.find(accountId);
       connections.replace({ accountId, googleEmail, ...tokens, connectedAt: new Date() });
+      // Linked again (to grant what the bridge now asks): Google forgets the old link's access.
+      if (previous && previous.refreshToken !== tokens.refreshToken) {
+        await oauth.revoke(previous.refreshToken);
+      }
     },
 
     /** Forgets the account's Google account, and lets Google forget the bridge. */

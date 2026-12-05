@@ -9,6 +9,7 @@ catalog:
   "@ismou-workspace/calendar-contracts": ^0.1.0
   "@ismou-workspace/contacts-contracts": ^0.1.0
   "@ismou-workspace/contracts": ^0.1.0
+  "@ismou-workspace/drive-contracts": ^0.1.2
   "@ismou-workspace/server-kit": ^0.1.0
   "@ismou-workspace/translations": ^0.1.0
   "@ismou-workspace/tsconfig": ^0.1.0

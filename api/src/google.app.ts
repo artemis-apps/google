@@ -16,6 +16,8 @@ import { createGoogleConnectionRepository } from './modules/connections/google-c
 import { createGoogleConnectionRoutes } from './modules/connections/google-connection.routes';
 import { createGoogleConnectionService } from './modules/connections/google-connection.service';
 import { createGoogleContactProviders } from './modules/contacts/google-contact.providers';
+import { createGoogleDriveGateway } from './modules/drive/google-drive.gateway';
+import { createGoogleDriveProviders } from './modules/drive/google-drive.providers';
 import { createGoogleEventProviders } from './modules/events/google-event.providers';
 
 export interface GoogleAppOptions {
@@ -46,7 +48,7 @@ export function googlePlatformConfig(
 
 /**
  * Composition root of the Google bridge: an app that keeps no data of its own, and provides
- * each account's Google contacts, calendars and events to the platform's other apps.
+ * each account's Google contacts, calendars, events and Drive files to the platform's other apps.
  */
 export function createGoogleApp({
   database,
@@ -69,6 +71,7 @@ export function createGoogleApp({
   });
   const google = createGoogleApiGateway({ connectionService, fetch: googleFetch });
   const calendars = createGoogleCalendarGateway({ google });
+  const drive = createGoogleDriveGateway({ google });
   const platform = createPlatform({
     database,
     config: googlePlatformConfig(config, fetch),
@@ -78,6 +81,7 @@ export function createGoogleApp({
       ...createGoogleContactProviders({ google }),
       ...createGoogleCalendarProviders({ google, calendars }),
       ...createGoogleEventProviders({ google, calendars }),
+      ...createGoogleDriveProviders({ google, drive }),
     },
   });
 

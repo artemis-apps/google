@@ -1,6 +1,7 @@
 import type { GoogleCalendarListEntry } from '../../src/modules/calendars/google-calendar.mapper';
 import type { GooglePerson } from '../../src/modules/contacts/google-person.mapper';
 import type { GoogleEvent } from '../../src/modules/events/google-event.mapper';
+import { createFakeGoogleDrive, type FakeDriveFile } from './fake-google-drive';
 
 /** What the fake Google holds for the one Google account linked in the tests. */
 export interface FakeGoogleData {
@@ -8,6 +9,8 @@ export interface FakeGoogleData {
   calendars: GoogleCalendarListEntry[];
   /** By calendar id. */
   events: Record<string, GoogleEvent[]>;
+  /** What its Google Drive holds. */
+  files: FakeDriveFile[];
 }
 
 export interface FakeGoogleRequest {
@@ -16,23 +19,33 @@ export interface FakeGoogleRequest {
   path: string;
   query: URLSearchParams;
   authorization: string | null;
+  /** Its headers, by lowercase name. */
+  headers: Record<string, string>;
   body: unknown;
+  /** Its body as it came (an upload's bytes). */
+  text: string;
 }
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const notFound = () => json({ error: { code: 404, message: 'Not Found' } }, 404);
 
 /**
- * Google's People and Calendar APIs, and its OAuth server, in memory: what the bridge sent, and
+ * Google's People, Calendar and Drive APIs, and its OAuth server, in memory: what the bridge sent, and
  * with which token. `unreachable` makes every request fail as a connect timeout does.
  */
 export function createFakeGoogle(data: FakeGoogleData) {
   const requests: FakeGoogleRequest[] = [];
   const revoked: string[] = [];
   let created = 0;
-  const state: { unreachable: boolean; refreshError: string | undefined } = {
+  const drive = createFakeGoogleDrive(data.files);
+  const state: {
+    unreachable: boolean;
+    refreshError: string | undefined;
+    driveScope: boolean;
+  } = {
     unreachable: false,
     refreshError: undefined,
+    driveScope: true,
   };
 
   const entry = (calendarId: string) => data.calendars.find(({ id }) => id === calendarId);
@@ -159,6 +172,21 @@ export function createFakeGoogle(data: FakeGoogleData) {
       revoked.push(query.get('token') ?? '');
       return new Response(null, { status: 200 });
     }
+    const atDrive = /^\/(upload\/)?drive\//.test(path);
+    if (atDrive && !state.driveScope) {
+      return json(
+        {
+          error: {
+            code: 403,
+            message: 'Request had insufficient authentication scopes.',
+            details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }],
+          },
+        },
+        403,
+      );
+    }
+    const drove = drive.respond(host, method, path, query, body, request.text);
+    if (drove) return drove;
     const peoplePrefix = '/v1/people/';
     if (path.startsWith(peoplePrefix)) return people(method, path.slice(peoplePrefix.length), body);
     if (path === '/v1/people:createContact') return people(method, ':createContact', body);
@@ -192,7 +220,9 @@ export function createFakeGoogle(data: FakeGoogleData) {
       path: url.pathname.split('/').map(decodeURIComponent).join('/'),
       query: contentType.includes('form') ? new URLSearchParams(text) : url.searchParams,
       authorization: request.headers.get('authorization'),
+      headers: Object.fromEntries(request.headers),
       body: text && contentType.includes('json') ? JSON.parse(text) : undefined,
+      text,
     };
     requests.push(recorded);
     return respond(recorded, url.host);
@@ -207,6 +237,10 @@ export function createFakeGoogle(data: FakeGoogleData) {
     /** Every request from now on fails as behind a proxy that Node doesn't use. */
     becomeUnreachable() {
       state.unreachable = true;
+    },
+    /** The link was made before the bridge asked for Google Drive: Drive refuses its token. */
+    withoutDriveScope() {
+      state.driveScope = false;
     },
     /** Every refresh from now on is refused with this OAuth error (`invalid_grant`...). */
     refuseRefresh(error: string) {

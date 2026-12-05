@@ -12,7 +12,41 @@ export interface GoogleApiGatewayOptions {
 
 /** What Google says when it refuses (its APIs' error body). */
 interface GoogleErrorBody {
-  error?: { message?: string };
+  error?: {
+    message?: string;
+    errors?: { reason?: string }[];
+    details?: { reason?: string }[];
+  };
+}
+
+/** Marks the 409 of a link made before the bridge asked Google for what it now needs. */
+const MISSING_SCOPE = Symbol('missing scope');
+
+/**
+ * The linked Google account never let the bridge in where it now asks (it was linked before the
+ * bridge reached Google Drive): linking it again does.
+ */
+const missingScope = () =>
+  new HTTPException(409, {
+    message:
+      'Link your Google account again in the Google bridge: it needs your leave to reach this.',
+    cause: MISSING_SCOPE,
+  });
+
+/** Whether Google refused for want of a scope the link never granted. */
+export function isMissingScope(error: unknown): boolean {
+  return error instanceof HTTPException && error.cause === MISSING_SCOPE;
+}
+
+/** Google's refusal for a token lacking a scope (its two ways of telling it). */
+function lacksScope(body: GoogleErrorBody): boolean {
+  const reasons = [...(body.error?.errors ?? []), ...(body.error?.details ?? [])].map(
+    ({ reason }) => reason,
+  );
+  return (
+    reasons.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT') ||
+    /insufficient authentication scopes/i.test(body.error?.message ?? '')
+  );
 }
 
 /** Why a request never got an answer, in words: the deepest cause (Node wraps them). */
@@ -69,15 +103,19 @@ export function createGoogleApiGateway({
   connectionService,
   fetch = globalThis.fetch,
 }: GoogleApiGatewayOptions) {
+  /**
+   * A body given as a string is JSON unless told otherwise; Google answers JSON unless the
+   * caller accepts something else (a file's bytes). `init.headers` is a plain object.
+   */
   async function send(url: string, token: string, init: RequestInit): Promise<Response> {
     try {
       return await fetch(url, {
         ...init,
         headers: {
-          ...init.headers,
-          authorization: `Bearer ${token}`,
           accept: 'application/json',
-          ...(init.body !== undefined && { 'content-type': 'application/json' }),
+          ...(typeof init.body === 'string' && { 'content-type': 'application/json' }),
+          ...(init.headers as Record<string, string> | undefined),
+          authorization: `Bearer ${token}`,
         },
         signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),
       });
@@ -86,11 +124,12 @@ export function createGoogleApiGateway({
     }
   }
 
-  async function request<Body>(
+  /** Google's answer, when it accepted; `undefined` when the account linked no Google account. */
+  async function respond(
     accountId: string,
     url: string,
     init: RequestInit = {},
-  ): Promise<{ body: Body } | undefined> {
+  ): Promise<Response | undefined> {
     const token = await connectionService.accessToken(accountId);
     if (!token) return undefined;
     let response = await send(url, token, init);
@@ -106,6 +145,7 @@ export function createGoogleApiGateway({
       if (status === 404 || status === 410) {
         throw new HTTPException(404, { message: 'Not found at Google.' });
       }
+      if (status === 403 && lacksScope(body)) throw missingScope();
       // A changed version (an etag that no longer matches): someone changed it meanwhile.
       if (status === 412) throw new HTTPException(409, { message });
       // Google's refusals of the request go on as they are; anything else is Google failing.
@@ -114,6 +154,16 @@ export function createGoogleApiGateway({
       }
       throw new HTTPException(502, { message });
     }
+    return response;
+  }
+
+  async function request<Body>(
+    accountId: string,
+    url: string,
+    init: RequestInit = {},
+  ): Promise<{ body: Body } | undefined> {
+    const response = await respond(accountId, url, init);
+    if (!response) return undefined;
     const text = await response.text();
     return { body: (text ? JSON.parse(text) : undefined) as Body };
   }
@@ -130,6 +180,16 @@ export function createGoogleApiGateway({
       const answer = await request<Body>(accountId, url, init);
       if (!answer) throw notLinked();
       return answer.body;
+    },
+
+    /**
+     * Sends a request that needs a linked Google account, and answers Google's response as it
+     * is (a file's bytes, an upload's location): a 409 without one.
+     */
+    async respondLinked(accountId: string, url: string, init: RequestInit = {}) {
+      const response = await respond(accountId, url, init);
+      if (!response) throw notLinked();
+      return response;
     },
   };
 }

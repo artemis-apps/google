@@ -18,8 +18,8 @@ import { useConnection, useDisconnect } from '../features/use-connection';
 import { useMessages } from '../translations';
 
 /**
- * The signed-in account's link to Google: once linked, its Google contacts and calendars show in
- * Contacts and Calendar, read where they live.
+ * The signed-in account's link to Google: once linked, its Google contacts, calendars and files
+ * show in Contacts, Calendar and Drive, read where they live.
  */
 export function ConnectionPage() {
   const messages = useMessages();
@@ -31,7 +31,7 @@ export function ConnectionPage() {
   function renderBody() {
     if (connection.isError) return <ErrorAlert title={t.loadFailed} error={connection.error} />;
     if (!connection.data) return <Skeleton className="h-24 w-full rounded-lg" />;
-    const { configured, googleEmail, connectedAt } = connection.data;
+    const { configured, googleEmail, connectedAt, missingServices } = connection.data;
     if (!configured) {
       return (
         <Alert variant="warning">
@@ -59,6 +59,24 @@ export function ConnectionPage() {
         description={t.linked.description(googleEmail, since)}
       >
         <Text muted>{t.linked.where}</Text>
+        {missingServices.length > 0 && (
+          <>
+            <Alert variant="warning">
+              <WarningIcon />
+              <AlertTitle>{t.linked.missing.title}</AlertTitle>
+              <AlertDescription>
+                {t.linked.missing.description(
+                  new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+                    missingServices.map((service) => t.linked.services[service]),
+                  ),
+                )}
+              </AlertDescription>
+            </Alert>
+            <Button asChild className="self-start">
+              <a href={appPath(GOOGLE_API_PATHS.connect)}>{t.linked.missing.link}</a>
+            </Button>
+          </>
+        )}
         <ErrorAlert title={t.linked.unlinkFailed} error={disconnect.error} />
         <Button
           variant="outline"

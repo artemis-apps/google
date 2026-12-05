@@ -12,4 +12,6 @@ export const googleConnections = sqliteTable('google_connections', {
   accessToken: text().notNull(),
   accessTokenExpiresAt: integer({ mode: 'timestamp_ms' }).notNull(),
   connectedAt: integer({ mode: 'timestamp_ms' }).notNull(),
+  /** What Google granted the link (space-separated scopes), as it last said. */
+  scope: text().notNull(),
 });

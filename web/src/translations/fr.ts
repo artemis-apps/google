@@ -12,7 +12,7 @@ export const fr: Translation<GoogleMessages> = {
   connection: {
     title: 'Compte Google',
     description:
-      'Liez votre compte Google : vos contacts et vos agendas Google apparaissent dans Contacts et Agenda, lus chez Google, jamais copiés.',
+      'Liez votre compte Google : vos contacts, vos agendas et vos fichiers Google apparaissent dans Contacts, Agenda et Drive, lus chez Google, jamais copiés.',
     loadFailed: 'Impossible de lire votre lien avec Google',
     notConfigured: {
       title: 'Pas encore configuré',
@@ -22,16 +22,27 @@ export const fr: Translation<GoogleMessages> = {
     notLinked: {
       title: 'Aucun compte Google lié',
       description:
-        'Google vous demande d’autoriser Ismou à lire et modifier vos contacts et vos agendas.',
+        'Google vous demande d’autoriser Ismou à lire et modifier vos contacts, vos agendas et vos fichiers.',
       link: 'Lier un compte Google',
     },
     linked: {
       title: 'Compte Google lié',
       description: (email: string, since: string) => `${email}, depuis le ${since}.`,
       where:
-        'Vos contacts Google apparaissent dans Contacts, vos agendas Google dans Agenda. Les modifications que vous y faites sont enregistrées chez Google.',
+        'Vos contacts Google apparaissent dans Contacts, vos agendas Google dans Agenda, votre Google Drive dans Drive. Les modifications que vous y faites sont enregistrées chez Google.',
       unlink: 'Délier',
       unlinkFailed: 'Impossible de délier',
+      missing: {
+        title: 'Liez à nouveau votre compte Google',
+        description: (services: string) =>
+          `Votre lien avec Google ne couvre pas tout ce que le pont apporte : ${services} n’affiche pas ce que vous avez chez Google tant que vous ne liez pas à nouveau votre compte, et que Google vous demande de l’autoriser.`,
+        link: 'Lier à nouveau',
+      },
+      services: {
+        contacts: 'Contacts',
+        calendar: 'Agenda',
+        drive: 'Drive',
+      },
     },
   },
   settings: {
@@ -70,7 +81,7 @@ export const fr: Translation<GoogleMessages> = {
       open: 'Retirer le client',
       title: 'Retirer le client chez Google ?',
       description:
-        'Le lien de chaque compte avec Google prend fin : leurs contacts et agendas Google n’apparaissent plus.',
+        'Le lien de chaque compte avec Google prend fin : leurs contacts, agendas et fichiers Google n’apparaissent plus.',
       failed: 'Impossible de retirer le client',
       confirm: 'Retirer',
     },

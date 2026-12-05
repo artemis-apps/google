@@ -12,6 +12,7 @@ import { createGoogleApp, googlePlatformConfig } from '../../src/google.app';
 import { loadGoogleConfig } from '../../src/google.config';
 import { createGoogleClientRepository } from '../../src/modules/client/google-client.repository';
 import { createGoogleConnectionRepository } from '../../src/modules/connections/google-connection.repository';
+import { GOOGLE_SCOPE } from '../../src/modules/connections/google-scopes';
 import { createFakeGoogle, type FakeGoogleData } from './fake-google';
 
 export const PUBLIC_URL = 'http://localhost:4400';
@@ -54,7 +55,7 @@ export function createGoogleTestApp({
     WEB_ROOT: 'missing-web-build',
   });
   const core = createTestCore({ coreUrl: CORE_URL, appId: 'google' });
-  const google = createFakeGoogle({ people: [], calendars: [], events: {}, ...data });
+  const google = createFakeGoogle({ people: [], calendars: [], events: {}, files: [], ...data });
   const app = createGoogleApp({ database, config, fetch: core.fetch, googleFetch: google.fetch });
   if (configured) {
     createGoogleClientRepository(database).replace({
@@ -72,6 +73,7 @@ export function createGoogleTestApp({
     accessToken: 'google-token',
     accessTokenExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
     connectedAt: new Date(0),
+    scope: GOOGLE_SCOPE,
   });
 
   /** A call of the core to the bridge as a provider, for Ada unless told otherwise. */
@@ -80,13 +82,15 @@ export function createGoogleTestApp({
     { permission, ownerId = ADA, actorId, within, method = 'GET', body }: ProviderRequest,
   ) {
     const token = await core.providerToken({ ownerId, actorId, permission, within });
+    // A form goes as multipart (its boundary set by `fetch`), anything else as JSON.
+    const form = body instanceof FormData;
     return app.request(path, {
       method,
       headers: {
         authorization: `Bearer ${token}`,
-        ...(body !== undefined && { 'content-type': 'application/json' }),
+        ...(body !== undefined && !form && { 'content-type': 'application/json' }),
       },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
+      ...(body !== undefined && { body: form ? body : JSON.stringify(body) }),
     });
   }
 

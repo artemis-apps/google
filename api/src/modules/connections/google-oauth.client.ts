@@ -14,19 +14,9 @@ import {
   tokenRevocation,
 } from 'openid-client';
 import { googleUnreachable, isUnreachable } from './google-api.gateway';
+import { GOOGLE_SCOPE } from './google-scopes';
 
 const GOOGLE_ISSUER = new URL('https://accounts.google.com');
-
-/**
- * What the bridge asks Google for: who the Google account is, its contacts, and its calendars
- * (created, renamed and deleted too) with their events, read and written.
- */
-const GOOGLE_SCOPE = [
-  'openid',
-  'email',
-  'https://www.googleapis.com/auth/contacts',
-  'https://www.googleapis.com/auth/calendar',
-].join(' ');
 
 /** The bridge's OAuth client at Google ("Web application", Google Cloud console). */
 export interface GoogleClientCredentials {
@@ -39,6 +29,11 @@ export interface GoogleTokens {
   accessToken: string;
   accessTokenExpiresAt: Date;
   refreshToken: string;
+  /**
+   * What Google granted (space-separated): what the bridge asked for, unless the account left
+   * some out. A refresh that doesn't say keeps what the link had.
+   */
+  scope?: string;
 }
 
 export interface GoogleOAuthClientOptions {
@@ -100,7 +95,7 @@ export function createGoogleOAuthClient({
     async completeAuthorization(
       callbackUrl: URL,
       { state, codeVerifier }: { state: string; codeVerifier: string },
-    ): Promise<GoogleTokens & { googleEmail: string }> {
+    ): Promise<Required<GoogleTokens> & { googleEmail: string }> {
       const tokens = await authorizationCodeGrant(await configuration(), callbackUrl, {
         expectedState: state,
         pkceCodeVerifier: codeVerifier,
@@ -118,6 +113,7 @@ export function createGoogleOAuthClient({
         accessToken: tokens.access_token,
         accessTokenExpiresAt: expiresAt(tokens.expiresIn()),
         refreshToken: tokens.refresh_token,
+        scope: tokens.scope ?? GOOGLE_SCOPE,
         googleEmail: email,
       };
     },
@@ -130,6 +126,7 @@ export function createGoogleOAuthClient({
           accessToken: tokens.access_token,
           accessTokenExpiresAt: expiresAt(tokens.expiresIn()),
           refreshToken: tokens.refresh_token ?? refreshToken,
+          ...(tokens.scope && { scope: tokens.scope }),
         };
       } catch (error) {
         // Only `invalid_grant` says the refresh token is over (revoked, expired): anything else

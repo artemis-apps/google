@@ -49,6 +49,11 @@ export const GoogleClientInputSchema = z.object({
 
 export type GoogleClientInput = z.infer<typeof GoogleClientInputSchema>;
 
+/** What the bridge brings from Google, each by a scope of its own the account grants. */
+export const GOOGLE_SERVICES = ['contacts', 'calendar', 'drive'] as const;
+export const GoogleServiceSchema = z.enum(GOOGLE_SERVICES);
+export type GoogleService = z.infer<typeof GoogleServiceSchema>;
+
 /** Whether the signed-in account linked its Google account to the bridge. */
 export const GoogleConnectionSchema = z.object({
   /** The bridge has Google client credentials: without them, nothing can be linked. */
@@ -56,6 +61,11 @@ export const GoogleConnectionSchema = z.object({
   /** The Google account linked, if any. */
   googleEmail: z.email().nullable(),
   connectedAt: z.iso.datetime().nullable(),
+  /**
+   * What the link doesn't let the bridge reach (the bridge asks for more since, or the account
+   * left some out at Google): linking again asks for it. Empty without a link.
+   */
+  missingServices: z.array(GoogleServiceSchema),
 });
 
 export type GoogleConnection = z.infer<typeof GoogleConnectionSchema>;

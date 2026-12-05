@@ -11,6 +11,8 @@ export interface GoogleConnectionRecord {
   accessToken: string;
   accessTokenExpiresAt: Date;
   connectedAt: Date;
+  /** What Google granted the link (space-separated scopes). */
+  scope: string;
 }
 
 /** A link to Google under way. */
@@ -42,13 +44,18 @@ export function createGoogleConnectionRepository(database: GoogleDatabase) {
     },
 
     /**
-     * Keeps the access token refreshed (and the refresh token, when Google rotates it): only
-     * while the link is still the one refreshed from `refreshedFrom` (not linked again since).
+     * Keeps the access token refreshed (and the refresh token, when Google rotates it, and the
+     * scope, when Google tells it): only while the link is still the one refreshed from
+     * `refreshedFrom` (not linked again since).
      */
     updateTokens(
       accountId: string,
       refreshedFrom: string,
-      tokens: Pick<GoogleConnectionRecord, 'accessToken' | 'accessTokenExpiresAt' | 'refreshToken'>,
+      tokens: Pick<
+        GoogleConnectionRecord,
+        'accessToken' | 'accessTokenExpiresAt' | 'refreshToken'
+      > &
+        Partial<Pick<GoogleConnectionRecord, 'scope'>>,
     ) {
       database
         .update(googleConnections)

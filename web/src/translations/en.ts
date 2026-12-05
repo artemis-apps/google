@@ -13,7 +13,7 @@ export const en = {
   connection: {
     title: 'Google account',
     description:
-      'Link your Google account: your Google contacts and calendars show in Contacts and Calendar, read at Google, never copied.',
+      'Link your Google account: your Google contacts, calendars and files show in Contacts, Calendar and Drive, read at Google, never copied.',
     loadFailed: 'Unable to read your link to Google',
     notConfigured: {
       title: 'Not set up yet',
@@ -23,16 +23,27 @@ export const en = {
     notLinked: {
       title: 'No Google account linked',
       description:
-        'Google asks you to allow Ismou to read and change your contacts and calendars.',
+        'Google asks you to allow Ismou to read and change your contacts, calendars and files.',
       link: 'Link a Google account',
     },
     linked: {
       title: 'Google account linked',
       description: (email: string, since: string) => `${email}, since ${since}.`,
       where:
-        'Your Google contacts show in Contacts, your Google calendars in Calendar. Changes you make there are saved at Google.',
+        'Your Google contacts show in Contacts, your Google calendars in Calendar, your Google Drive in Drive. Changes you make there are saved at Google.',
       unlink: 'Unlink',
       unlinkFailed: 'Unable to unlink',
+      missing: {
+        title: 'Link your Google account again',
+        description: (services: string) =>
+          `Your link to Google doesn’t reach everything the bridge brings: ${services} won’t show what you have at Google until you link again, and Google asks you to allow it.`,
+        link: 'Link again',
+      },
+      services: {
+        contacts: 'Contacts',
+        calendar: 'Calendar',
+        drive: 'Drive',
+      },
     },
   },
   settings: {
@@ -68,7 +79,7 @@ export const en = {
       open: 'Remove the client',
       title: 'Remove the client at Google?',
       description:
-        'Every account’s link to Google ends: their Google contacts and calendars no longer show.',
+        'Every account’s link to Google ends: their Google contacts, calendars and files no longer show.',
       failed: 'Unable to remove the client',
       confirm: 'Remove',
     },

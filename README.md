@@ -1,6 +1,6 @@
 # Google bridge
 
-Each account's Google contacts, calendars and events, provided to the other apps, read and changed at Google: it keeps none of them. An app of [Ismou](https://github.com/ismou-workspace/core): see [`docs/google.md`](docs/google.md), and the platform's documentation in [the SDK](https://github.com/ismou-workspace/sdk/tree/main/docs).
+Each account's Google contacts, calendars, events and Drive files, provided to the other apps, read and changed at Google: it keeps none of them. An app of [Ismou](https://github.com/ismou-workspace/core): see [`docs/google.md`](docs/google.md), and the platform's documentation in [the SDK](https://github.com/ismou-workspace/sdk/tree/main/docs).
 
 ## Install
 

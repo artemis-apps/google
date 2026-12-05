@@ -21,6 +21,9 @@ catalogs:
     '@ismou-workspace/contracts':
       specifier: ^0.1.0
       version: 0.1.0
+    '@ismou-workspace/drive-contracts':
+      specifier: ^0.1.2
+      version: 0.1.2
     '@ismou-workspace/server-kit':
       specifier: ^0.1.0
       version: 0.1.0
@@ -143,6 +146,9 @@ importers:
       '@ismou-workspace/contracts':
         specifier: 'catalog:'
         version: 0.1.0
+      '@ismou-workspace/drive-contracts':
+        specifier: 'catalog:'
+        version: 0.1.2
       '@ismou-workspace/google-contracts':
         specifier: workspace:^
         version: link:../contracts
@@ -299,6 +305,9 @@ packages:
 
   '@ismou-workspace/contracts@0.1.0':
     resolution: {integrity: sha512-xRG9o5l4yGiCF5Jxqg74p/aM+iRpuTUaCeMAflvkKe5gqrG1Mnypxd06UsZ+tqE98WVM3INCEJDV8dy6CAedQQ==}
+
+  '@ismou-workspace/drive-contracts@0.1.2':
+    resolution: {integrity: sha512-9TRErJkdNyr5ZAtUJWe8EzxJtD7mkwSxRsMDejkXpkZrELFqU2u1aGXcSPmM2ntyHe4odDDvAqme8dAo0yU2bw==}
 
   '@ismou-workspace/server-kit@0.1.0':
     resolution: {integrity: sha512-L9z8NIzWfr4sZEtZDV1u5ki1RxGyG6TOGx703cAHxx8xVsfCUoLGz/sivMEk/TFLQmm7JCzBMqB1nu5jezKAmw==}
@@ -3177,6 +3186,11 @@ snapshots:
 
   '@ismou-workspace/contracts@0.1.0':
     dependencies:
+      zod: 4.6.7
+
+  '@ismou-workspace/drive-contracts@0.1.2':
+    dependencies:
+      '@ismou-workspace/contracts': 0.1.0
       zod: 4.6.7
 
   '@ismou-workspace/server-kit@0.1.0(@types/node@26.6.11)':

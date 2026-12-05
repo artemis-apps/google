@@ -6,6 +6,7 @@ import {
 } from '@ismou-workspace/contracts';
 import { GOOGLE_API_PATHS, type GoogleConnection } from '@ismou-workspace/google-contracts';
 import { describe, expect, it } from 'vitest';
+import { SCOPE_BEFORE_DRIVE } from '../src/modules/connections/google-scopes';
 import { ADA, createGoogleTestApp, GRACE } from './support/google-test-app';
 
 const STANDARD_OPERATIONS = ['list', 'read', 'create', 'update', 'delete'];
@@ -20,11 +21,24 @@ describe('the Google bridge', () => {
       'contacts.contact',
       'calendar.calendar',
       'calendar.event',
+      'drive.item',
     ]);
     expect(manifest.provides).toEqual({
       'contacts.contact': { operations: STANDARD_OPERATIONS },
       'calendar.calendar': { operations: STANDARD_OPERATIONS },
       'calendar.event': { operations: STANDARD_OPERATIONS },
+      'drive.item': {
+        operations: [
+          ...STANDARD_OPERATIONS,
+          'content',
+          'thumbnail',
+          'ancestors',
+          'trash',
+          'restore',
+          'replace-content',
+          'copy',
+        ],
+      },
     });
     expect(manifest.permissions).toEqual([
       'account:read',
@@ -34,6 +48,8 @@ describe('the Google bridge', () => {
       'calendar.calendar:write',
       'calendar.event:read',
       'calendar.event:write',
+      'drive.item:read',
+      'drive.item:write',
     ]);
   });
 
@@ -66,8 +82,26 @@ describe('linking a Google account', () => {
       configured: true,
       googleEmail: 'ada@gmail.com',
       connectedAt: new Date(0).toISOString(),
+      missingServices: [],
     });
-    expect(await status(GRACE)).toEqual({ configured: true, googleEmail: null, connectedAt: null });
+    expect(await status(GRACE)).toEqual({
+      configured: true,
+      googleEmail: null,
+      connectedAt: null,
+      missingServices: [],
+    });
+  });
+
+  it('tells what a link made before the bridge reached Google Drive misses', async () => {
+    const test = createGoogleTestApp();
+    const link = test.connections.find(ADA);
+    if (link) test.connections.replace({ ...link, scope: SCOPE_BEFORE_DRIVE });
+
+    const response = await test.app.request(GOOGLE_API_PATHS.connection, {
+      headers: { cookie: test.signedIn(ADA) },
+    });
+
+    expect(((await response.json()) as GoogleConnection).missingServices).toEqual(['drive']);
   });
 
   it('cannot link anything without a Google client', async () => {

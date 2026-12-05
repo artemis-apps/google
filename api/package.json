@@ -17,6 +17,7 @@
     "@ismou-workspace/calendar-contracts": "catalog:",
     "@ismou-workspace/contacts-contracts": "catalog:",
     "@ismou-workspace/contracts": "catalog:",
+    "@ismou-workspace/drive-contracts": "catalog:",
     "@ismou-workspace/google-contracts": "workspace:^",
     "@ismou-workspace/server-kit": "catalog:",
     "@date-fns/tz": "catalog:",
