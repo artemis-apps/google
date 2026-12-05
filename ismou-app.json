@@ -3,5 +3,10 @@
   "name": "Google bridge",
   "description": "Your Google contacts and calendars, in the other applications.",
   "version": "0.1.1",
-  "icon": "icon.svg"
+  "icon": "icon.svg",
+  "runtime": 1,
+  "bundle": {
+    "url": "https://github.com/ismou-workspace/google/releases/download/v0.1.1/ismou-google-0.1.1.tar.gz",
+    "sha256": "53dfc66cbc0b615a1b35802974b62bb10a3b2a184e46b6910f79bec2c5fc3848"
+  }
 }
