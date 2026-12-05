@@ -75,12 +75,10 @@ export function createGoogleConnectionService({
         throw new HTTPException(400, { message: 'Unknown or expired link to Google.' });
       }
       const { googleEmail, ...tokens } = await oauth.completeAuthorization(callbackUrl, attempt);
-      const previous = connections.find(accountId);
+      // Linked again, the old link's tokens are never revoked: Google revokes a whole grant at
+      // once, the new link's tokens with it (same Google account, same client). Unused, they
+      // simply lapse.
       connections.replace({ accountId, googleEmail, ...tokens, connectedAt: new Date() });
-      // Linked again (to grant what the bridge now asks): Google forgets the old link's access.
-      if (previous && previous.refreshToken !== tokens.refreshToken) {
-        await oauth.revoke(previous.refreshToken);
-      }
     },
 
     /** Forgets the account's Google account, and lets Google forget the bridge. */
