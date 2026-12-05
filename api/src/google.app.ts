@@ -41,7 +41,7 @@ export function googlePlatformConfig(
     coreUrl: config.coreUrl,
     coreInternalUrl: config.coreInternalUrl,
     manifest: googleManifest,
-    icon: appFaviconSvg('bridge'),
+    icon: appFaviconSvg('google'),
     fetch,
   };
 }

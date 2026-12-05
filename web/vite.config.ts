@@ -10,7 +10,7 @@ const GOOGLE_API_URL = 'http://localhost:4400';
 export default defineConfig({
   // Relative asset addresses: the server names the app's base path in `<base>`.
   base: './',
-  plugins: [react(), tailwindcss(), ismouFavicon('bridge'), phosphorIcons()],
+  plugins: [react(), tailwindcss(), ismouFavicon('google'), phosphorIcons()],
   server: {
     port: 5177,
     strictPort: true,

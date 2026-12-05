@@ -1,5 +1,5 @@
 import { AppAccountMenu, AppLauncher, useAppSession } from '@ismou-workspace/app-react';
-import { AppFrame, BridgeAppIcon, SidebarNav, SidebarNavItem } from '@ismou-workspace/ui';
+import { AppFrame, GoogleAppIcon, SidebarNav, SidebarNavItem } from '@ismou-workspace/ui';
 import { GearSixIcon, LinkIcon } from '@phosphor-icons/react';
 import { Link, Outlet, useMatch } from 'react-router';
 import { GOOGLE_WEB_PATHS } from '../app.paths';
@@ -12,7 +12,7 @@ export function GoogleLayout() {
   const inSettings = useMatch(GOOGLE_WEB_PATHS.settings) !== null;
   return (
     <AppFrame
-      appIcon={<BridgeAppIcon />}
+      appIcon={<GoogleAppIcon />}
       appName={t.appName}
       brandLink={<Link to={GOOGLE_WEB_PATHS.home} />}
       navigation={

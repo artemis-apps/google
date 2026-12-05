@@ -1,10 +1,10 @@
+import { TZDate } from '@date-fns/tz';
 import type {
   CalendarEvent,
   CalendarEventFields,
   Recurrence,
 } from '@ismou-workspace/calendar-contracts';
 import type { ProviderEntity } from '@ismou-workspace/contracts';
-import { TZDate } from '@date-fns/tz';
 
 /** A time of Google's Calendar API: a day (all-day events) or an instant. */
 interface GoogleEventTime {

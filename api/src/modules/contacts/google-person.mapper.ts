@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
-import { type Contact, type ContactFields, ContactSchema } from '@ismou-workspace/contacts-contracts';
+import {
+  type Contact,
+  type ContactFields,
+  ContactSchema,
+} from '@ismou-workspace/contacts-contracts';
 import type { ProviderEntity } from '@ismou-workspace/contracts';
 
 /** A person of Google's People API, as far as a contact goes. */
