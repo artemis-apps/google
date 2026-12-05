@@ -25,3 +25,7 @@ pnpm build && pnpm package   # dist/: its marketplace bundle and package file
 ## Release
 
 Set the version in `ismou-app.json`, commit, then tag it (`v0.2.0`) and push the tag: its workflow attaches the bundle to a GitHub release, names it in `ismou-app.json` on `main` and publishes `ghcr.io/ismou-workspace/google`.
+
+## License
+
+[MIT](LICENSE)
