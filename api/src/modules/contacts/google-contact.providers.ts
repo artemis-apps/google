@@ -4,14 +4,17 @@ import {
   type Contact,
   ContactInputSchema,
   ContactListParamsSchema,
+  contactFieldsOf,
 } from '@ismou-workspace/contacts-contracts';
 import type { ProviderEntity } from '@ismou-workspace/contracts';
 import { type GoogleApiGateway, unlessNotFound } from '../connections/google-api.gateway';
 import { parseInput, parseOrRefuse } from '../providing/provider-input';
 import {
   contactEntityOf,
+  contactOf,
   type GooglePerson,
   PERSON_FIELDS,
+  personGroupsOf,
   personOf,
   personPathOf,
   UPDATABLE_PERSON_FIELDS,
@@ -28,9 +31,14 @@ export interface GoogleContactProvidersOptions {
 function matches(contact: Contact, search: string | undefined): boolean {
   if (!search) return true;
   const needle = search.toLowerCase();
-  return [contact.firstName, contact.lastName, contact.email, contact.company].some((value) =>
-    value?.toLowerCase().includes(needle),
-  );
+  return [
+    contact.firstName,
+    contact.middleName,
+    contact.lastName,
+    contact.nickname,
+    contact.company,
+    ...contact.emails.map(({ address }) => address),
+  ].some((value) => value?.toLowerCase().includes(needle));
 }
 
 /**
@@ -91,7 +99,7 @@ export function createGoogleContactProviders({ google }: GoogleContactProvidersO
     read,
 
     async create({ ownerId }, _parentId, input) {
-      const fields = await parseInput(ContactInputSchema, input);
+      const fields = contactFieldsOf(await parseInput(ContactInputSchema, input));
       const query = new URLSearchParams({ personFields: PERSON_FIELDS });
       const created = await google.requestLinked<GooglePerson>(
         ownerId,
@@ -104,19 +112,29 @@ export function createGoogleContactProviders({ google }: GoogleContactProvidersO
     async update(call, contactId, { input }) {
       // A contact has no parent: there is nothing to move it to.
       if (!input) return read(call, contactId);
-      const fields = await parseInput(ContactInputSchema, input);
-      // Google updates a person of a known version only.
-      const { etag } = await google.requestLinked<GooglePerson>(
+      const parsed = await parseInput(ContactInputSchema, input);
+      // Google updates a person of a known version only; what the input leaves out stays.
+      const current = await google.requestLinked<GooglePerson>(
         call.ownerId,
-        personUrl(contactId, { personFields: 'metadata' }),
+        personUrl(contactId, { personFields: PERSON_FIELDS }),
       );
+      const {
+        avatar: _avatar,
+        createdBy: _createdBy,
+        ...stored
+      } = contactOf(current, call.ownerId);
+      const fields = contactFieldsOf(parsed, stored);
+      const { etag } = current;
       const updated = await google.requestLinked<GooglePerson>(
         call.ownerId,
         `${PEOPLE_API}/${personPathOf(contactId)}:updateContact?${new URLSearchParams({
           updatePersonFields: UPDATABLE_PERSON_FIELDS,
           personFields: PERSON_FIELDS,
         })}`,
-        { method: 'PATCH', body: JSON.stringify({ etag, ...personOf(fields) }) },
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ etag, ...personOf(fields, personGroupsOf(current)) }),
+        },
       );
       return contactEntityOf(updated, call.ownerId);
     },

@@ -58,22 +58,93 @@ describe('Google people, as contacts', () => {
     expect(contactOf({ resourceName: 'people/c2' }, ADA).avatar).not.toEqual(first);
   });
 
+  it('maps every typed value, unknown words of Google becoming custom types', () => {
+    const contact = contactOf(
+      {
+        resourceName: 'people/c9',
+        names: [
+          { honorificPrefix: 'Dr', givenName: 'Grace', middleName: 'B', familyName: 'Hopper' },
+        ],
+        nicknames: [{ value: 'Amazing Grace' }],
+        emailAddresses: [
+          { value: 'g@navy.example', type: 'work' },
+          { value: 'g@boat.example', type: 'Boat' },
+        ],
+        phoneNumbers: [{ value: '1', type: 'workMobile' }],
+        addresses: [
+          {
+            streetAddress: '1 Navy Road',
+            extendedAddress: 'Pier 4',
+            city: 'Arlington',
+            type: 'work',
+          },
+        ],
+        organizations: [{ name: 'Navy', title: 'Rear admiral' }],
+        events: [{ date: { year: 1930, month: 6, day: 15 }, type: 'anniversary' }],
+        urls: [{ value: 'https://navy.example', type: 'homePage' }],
+        relations: [{ person: 'Vincent', type: 'spouse' }],
+        biographies: [{ value: 'COBOL.' }],
+        memberships: [
+          { contactGroupMembership: { contactGroupResourceName: 'contactGroups/myContacts' } },
+          { contactGroupMembership: { contactGroupResourceName: 'contactGroups/starred' } },
+        ],
+      },
+      ADA,
+    );
+    expect(ContactSchema.parse(contact)).toEqual(contact);
+    expect(contact).toMatchObject({
+      prefix: 'Dr',
+      middleName: 'B',
+      nickname: 'Amazing Grace',
+      email: 'g@navy.example',
+      emails: [
+        { address: 'g@navy.example', type: 'work', label: null },
+        { address: 'g@boat.example', type: 'custom', label: 'Boat' },
+      ],
+      phones: [{ number: '1', type: 'workMobile', label: null }],
+      addresses: [
+        { street: '1 Navy Road', neighborhood: 'Pier 4', city: 'Arlington', type: 'work' },
+      ],
+      jobTitle: 'Rear admiral',
+      dates: [{ date: '1930-06-15', type: 'anniversary', label: null }],
+      websites: [{ url: 'https://navy.example', type: 'homepage', label: null }],
+      relations: [{ name: 'Vincent', type: 'spouse', label: null }],
+      note: 'COBOL.',
+      favorite: true,
+    });
+  });
+
   it('maps contact fields back, clearing the empty ones and the unknown year', () => {
-    expect(
-      personOf({
-        firstName: 'Grace',
-        lastName: 'Hopper',
-        email: null,
-        phone: '+1 555 0100',
-        company: null,
-        birthday: '1904-12-09',
-      }),
-    ).toEqual({
-      names: [{ givenName: 'Grace', familyName: 'Hopper' }],
-      emailAddresses: [],
-      phoneNumbers: [{ value: '+1 555 0100' }],
+    const {
+      avatar: _avatar,
+      createdBy: _createdBy,
+      ...fields
+    } = contactOf(
+      {
+        resourceName: 'people/c1',
+        names: [{ givenName: 'Grace', familyName: 'Hopper' }],
+        phoneNumbers: [{ value: '+1 555 0100', type: 'mobile' }],
+        emailAddresses: [{ value: 'g@boat.example', type: 'Boat' }],
+        birthdays: [{ date: { month: 12, day: 9 } }],
+      },
+      ADA,
+    );
+    const person = personOf({ ...fields, favorite: true }, [
+      'contactGroups/myContacts',
+      'contactGroups/family',
+    ]);
+    expect(person).toMatchObject({
+      names: [{ givenName: 'Grace', familyName: 'Hopper', middleName: '' }],
+      nicknames: [],
+      emailAddresses: [{ value: 'g@boat.example', type: 'Boat' }],
+      phoneNumbers: [{ value: '+1 555 0100', type: 'mobile' }],
       organizations: [],
       birthdays: [{ date: { month: 12, day: 9 } }],
+      biographies: [],
     });
+    // Its other groups stay; starred follows the favorite.
+    expect(
+      person.memberships?.map((group) => group.contactGroupMembership?.contactGroupResourceName),
+    ).toEqual(['contactGroups/myContacts', 'contactGroups/family', 'contactGroups/starred']);
   });
 });

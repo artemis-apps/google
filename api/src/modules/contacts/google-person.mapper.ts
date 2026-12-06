@@ -1,28 +1,76 @@
 import { createHash } from 'node:crypto';
 import {
+  CONTACT_ADDRESS_TYPES,
+  CONTACT_DATE_TYPES,
+  CONTACT_EMAIL_TYPES,
+  CONTACT_PHONE_TYPES,
+  CONTACT_RELATION_TYPES,
+  CONTACT_WEBSITE_TYPES,
   type Contact,
   type ContactFields,
-  ContactSchema,
 } from '@ismou-workspace/contacts-contracts';
 import type { ProviderEntity } from '@ismou-workspace/contracts';
+import { z } from 'zod';
+
+interface GoogleDate {
+  year?: number;
+  month?: number;
+  day?: number;
+}
+
+/** A value of a person, typed: Google's types are free words, a few of them known. */
+interface Typed {
+  type?: string;
+}
 
 /** A person of Google's People API, as far as a contact goes. */
 export interface GooglePerson {
   resourceName: string;
   etag?: string;
-  names?: { givenName?: string; familyName?: string; displayName?: string }[];
-  emailAddresses?: { value?: string }[];
-  phoneNumbers?: { value?: string }[];
-  organizations?: { name?: string }[];
-  birthdays?: { date?: { year?: number; month?: number; day?: number } }[];
+  names?: {
+    honorificPrefix?: string;
+    givenName?: string;
+    middleName?: string;
+    familyName?: string;
+    honorificSuffix?: string;
+    phoneticGivenName?: string;
+    phoneticMiddleName?: string;
+    phoneticFamilyName?: string;
+    displayName?: string;
+  }[];
+  nicknames?: { value?: string }[];
+  emailAddresses?: ({ value?: string } & Typed)[];
+  phoneNumbers?: ({ value?: string } & Typed)[];
+  addresses?: ({
+    streetAddress?: string;
+    extendedAddress?: string;
+    poBox?: string;
+    city?: string;
+    region?: string;
+    postalCode?: string;
+    country?: string;
+  } & Typed)[];
+  organizations?: { name?: string; department?: string; title?: string }[];
+  birthdays?: { date?: GoogleDate }[];
+  events?: ({ date?: GoogleDate } & Typed)[];
+  urls?: ({ value?: string } & Typed)[];
+  relations?: ({ person?: string } & Typed)[];
+  biographies?: { value?: string; contentType?: string }[];
+  memberships?: { contactGroupMembership?: { contactGroupResourceName?: string } }[];
   metadata?: { sources?: { updateTime?: string }[] };
 }
 
 /** What the bridge reads of a person, and writes back. */
-export const PERSON_FIELDS = 'names,emailAddresses,phoneNumbers,organizations,birthdays,metadata';
-export const UPDATABLE_PERSON_FIELDS = 'names,emailAddresses,phoneNumbers,organizations,birthdays';
+export const PERSON_FIELDS =
+  'names,nicknames,emailAddresses,phoneNumbers,addresses,organizations,birthdays,events,urls,relations,biographies,memberships,metadata';
+export const UPDATABLE_PERSON_FIELDS =
+  'names,nicknames,emailAddresses,phoneNumbers,addresses,organizations,birthdays,events,urls,relations,biographies,memberships';
 
 const RESOURCE_PREFIX = 'people/';
+
+/** Google's groups a contact belongs to: every contact, and the starred ones. */
+const MY_CONTACTS = 'contactGroups/myContacts';
+const STARRED = 'contactGroups/starred';
 
 /**
  * A birthday without its year is kept on 1904: a leap year, so that February 29th stays, and
@@ -53,13 +101,45 @@ function avatarSeedOf(resourceName: string): string {
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0');
 
-function birthdayOf(person: GooglePerson): string | null {
-  const date = person.birthdays?.find(
-    (birthday) => birthday.date?.month && birthday.date.day,
-  )?.date;
+/** Google's date as the contract's (`YYYY-MM-DD`), its year 1904 when unknown. */
+function dateOf(date: GoogleDate | undefined): string | null {
   if (!date?.month || !date.day) return null;
   return `${pad(date.year ?? YEAR_UNKNOWN, 4)}-${pad(date.month)}-${pad(date.day)}`;
 }
+
+function googleDateOf(date: string | null): GoogleDate | undefined {
+  const [year, month, day] = date?.split('-').map(Number) ?? [];
+  if (!month || !day) return undefined;
+  return { ...(year && year !== YEAR_UNKNOWN && { year }), month, day };
+}
+
+/** Where Google's words for a type differ from the contract's. */
+const GOOGLE_TYPES: Record<string, string> = { homepage: 'homePage' };
+const CONTRACT_TYPES: Record<string, string> = { homePage: 'homepage' };
+
+/**
+ * A type of Google, as the contract's: one it knows, or `custom` with Google's words; none
+ * given, `fallback`.
+ */
+function typeOf<Type extends string>(
+  known: readonly Type[],
+  fallback: Type,
+  googleType: string | undefined,
+): { type: Type; label: string | null } {
+  if (!googleType) return { type: fallback, label: null };
+  const type = (CONTRACT_TYPES[googleType] ?? googleType) as Type;
+  if (type !== 'custom' && known.includes(type)) return { type, label: null };
+  return { type: 'custom' as Type, label: googleType };
+}
+
+/** The contract's type, in Google's words (a custom type's own words). */
+function googleTypeOf({ type, label }: { type: string; label: string | null }): string {
+  if (type === 'custom') return label ?? 'other';
+  return GOOGLE_TYPES[type] ?? type;
+}
+
+const text = (value: string | undefined) => value?.trim() || null;
+const isEmail = (value: string) => z.email().safeParse(value).success;
 
 /**
  * A Google person, as a contact of the owner (whose Google it is): created there by the owner,
@@ -67,18 +147,67 @@ function birthdayOf(person: GooglePerson): string | null {
  */
 export function contactOf(person: GooglePerson, ownerId: string): Contact {
   const name = person.names?.[0];
-  const email = person.emailAddresses?.[0]?.value;
+  const organization = person.organizations?.[0];
+  // An address the contract refuses is left out rather than failing the whole contact.
+  const emails = (person.emailAddresses ?? []).flatMap(({ value, type }) =>
+    value && isEmail(value)
+      ? [{ address: value, ...typeOf(CONTACT_EMAIL_TYPES, 'other', type) }]
+      : [],
+  );
+  const phones = (person.phoneNumbers ?? []).flatMap(({ value, type }) =>
+    value ? [{ number: value, ...typeOf(CONTACT_PHONE_TYPES, 'other', type) }] : [],
+  );
   return {
+    prefix: text(name?.honorificPrefix),
     firstName: name?.givenName ?? name?.displayName ?? '',
+    middleName: text(name?.middleName),
     lastName: name?.givenName ? (name.familyName ?? '') : '',
-    // An address the contract refuses is left out rather than failing the whole contact.
-    email: email && ContactSchema.shape.email.safeParse(email).success ? email : null,
-    phone: person.phoneNumbers?.[0]?.value ?? null,
-    company: person.organizations?.[0]?.name ?? null,
-    birthday: birthdayOf(person),
+    suffix: text(name?.honorificSuffix),
+    nickname: text(person.nicknames?.[0]?.value),
+    phoneticFirstName: text(name?.phoneticGivenName),
+    phoneticMiddleName: text(name?.phoneticMiddleName),
+    phoneticLastName: text(name?.phoneticFamilyName),
+    email: emails[0]?.address ?? null,
+    emails,
+    phone: phones[0]?.number ?? null,
+    phones,
+    addresses: (person.addresses ?? []).map((address) => ({
+      street: text(address.streetAddress),
+      poBox: text(address.poBox),
+      // Google's second line ("Apartment 4"): the closest part of the contract's.
+      neighborhood: text(address.extendedAddress),
+      city: text(address.city),
+      region: text(address.region),
+      postalCode: text(address.postalCode),
+      country: text(address.country),
+      ...typeOf(CONTACT_ADDRESS_TYPES, 'other', address.type),
+    })),
+    company: text(organization?.name),
+    department: text(organization?.department),
+    jobTitle: text(organization?.title),
+    birthday: dateOf(person.birthdays?.find((birthday) => dateOf(birthday.date))?.date),
+    dates: (person.events ?? []).flatMap(({ date, type }) => {
+      const value = dateOf(date);
+      return value ? [{ date: value, ...typeOf(CONTACT_DATE_TYPES, 'other', type) }] : [];
+    }),
+    websites: (person.urls ?? []).flatMap(({ value, type }) =>
+      value ? [{ url: value, ...typeOf(CONTACT_WEBSITE_TYPES, 'other', type) }] : [],
+    ),
+    relations: (person.relations ?? []).flatMap(({ person: relative, type }) =>
+      relative ? [{ name: relative, ...typeOf(CONTACT_RELATION_TYPES, 'relative', type) }] : [],
+    ),
+    note: text(person.biographies?.[0]?.value),
+    favorite: groupsOf(person).includes(STARRED),
     avatar: { kind: 'generated', seed: avatarSeedOf(person.resourceName) },
     createdBy: { accountId: ownerId, appId: 'google' },
   };
+}
+
+/** The contact groups the person belongs to. */
+function groupsOf(person: Pick<GooglePerson, 'memberships'>): string[] {
+  return (person.memberships ?? []).flatMap(
+    ({ contactGroupMembership }) => contactGroupMembership?.contactGroupResourceName ?? [],
+  );
 }
 
 /** A Google person, in the envelope a provider answers (Google keeps no creation date). */
@@ -95,17 +224,82 @@ export function contactEntityOf(person: GooglePerson, ownerId: string): Provider
   };
 }
 
-/** A contact's fields, as Google's person (every field the bridge writes, empty ones cleared). */
-export function personOf(fields: ContactFields): Omit<GooglePerson, 'resourceName'> {
-  const [year, month, day] = fields.birthday?.split('-').map(Number) ?? [];
+const membership = (group: string) => ({
+  contactGroupMembership: { contactGroupResourceName: group },
+});
+
+/**
+ * A contact's fields, as Google's person (every field the bridge writes, empty ones cleared).
+ * `groups`: those the person is in already, kept but for the starred one, which follows
+ * `favorite`.
+ */
+export function personOf(
+  fields: ContactFields,
+  groups: readonly string[] = [MY_CONTACTS],
+): Omit<GooglePerson, 'resourceName'> {
+  const birthday = googleDateOf(fields.birthday);
+  const kept = groups.filter((group) => group !== STARRED);
   return {
-    names: [{ givenName: fields.firstName, familyName: fields.lastName }],
-    emailAddresses: fields.email ? [{ value: fields.email }] : [],
-    phoneNumbers: fields.phone ? [{ value: fields.phone }] : [],
-    organizations: fields.company ? [{ name: fields.company }] : [],
-    birthdays:
-      month && day
-        ? [{ date: { ...(year && year !== YEAR_UNKNOWN && { year }), month, day } }]
+    names: [
+      {
+        honorificPrefix: fields.prefix ?? '',
+        givenName: fields.firstName,
+        middleName: fields.middleName ?? '',
+        familyName: fields.lastName,
+        honorificSuffix: fields.suffix ?? '',
+        phoneticGivenName: fields.phoneticFirstName ?? '',
+        phoneticMiddleName: fields.phoneticMiddleName ?? '',
+        phoneticFamilyName: fields.phoneticLastName ?? '',
+      },
+    ],
+    nicknames: fields.nickname ? [{ value: fields.nickname }] : [],
+    emailAddresses: fields.emails.map((email) => ({
+      value: email.address,
+      type: googleTypeOf(email),
+    })),
+    phoneNumbers: fields.phones.map((phone) => ({
+      value: phone.number,
+      type: googleTypeOf(phone),
+    })),
+    addresses: fields.addresses.map((address) => ({
+      streetAddress: address.street ?? '',
+      extendedAddress: address.neighborhood ?? '',
+      poBox: address.poBox ?? '',
+      city: address.city ?? '',
+      region: address.region ?? '',
+      postalCode: address.postalCode ?? '',
+      country: address.country ?? '',
+      type: googleTypeOf(address),
+    })),
+    organizations:
+      fields.company || fields.department || fields.jobTitle
+        ? [
+            {
+              name: fields.company ?? '',
+              department: fields.department ?? '',
+              title: fields.jobTitle ?? '',
+            },
+          ]
         : [],
+    birthdays: birthday ? [{ date: birthday }] : [],
+    events: fields.dates.flatMap((event) => {
+      const date = googleDateOf(event.date);
+      return date ? [{ date, type: googleTypeOf(event) }] : [];
+    }),
+    urls: fields.websites.map((website) => ({
+      value: website.url,
+      type: googleTypeOf(website),
+    })),
+    relations: fields.relations.map((relation) => ({
+      person: relation.name,
+      type: googleTypeOf(relation),
+    })),
+    biographies: fields.note ? [{ value: fields.note, contentType: 'TEXT_PLAIN' }] : [],
+    memberships: [...kept, ...(fields.favorite ? [STARRED] : [])].map(membership),
   };
+}
+
+/** The groups of a person, to keep them on an update. */
+export function personGroupsOf(person: Pick<GooglePerson, 'memberships'>): string[] {
+  return groupsOf(person);
 }
